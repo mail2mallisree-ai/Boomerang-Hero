@@ -89,7 +89,7 @@ export class Game {
     this.levelTimeRemaining = Math.max(0, this.levelTimeRemaining - deltaTime);
     if (this.levelTimeRemaining === 0) {
       this.gameState = "lost";
-      this.statusElement.textContent = `Time up! Level ${this.levelNumber} ended.`;
+      this.statusElement.textContent = `Time up! Game over in Level ${this.levelNumber}.`;
       this.updateHud();
       return;
     }

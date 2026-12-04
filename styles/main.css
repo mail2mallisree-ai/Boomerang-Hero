@@ -85,6 +85,10 @@ h1 {
   font-variant-numeric: tabular-nums;
 }
 
+.hud-metric strong.time-critical {
+  color: #ff8374;
+}
+
 .hud-status {
   padding-left: 14px;
   border-left: 1px solid rgb(214 231 204 / 18%);
