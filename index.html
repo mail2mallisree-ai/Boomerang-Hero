@@ -32,7 +32,7 @@
         </div>
         <div class="hud-metric">
           <span class="hud-label">Boomerangs</span>
-          <strong id="hud-resources">Unlimited</strong>
+          <strong class="hud-resource-value" id="hud-resources">Unlimited</strong>
         </div>
         <div class="hud-objective">
           <span class="hud-label">Objective</span>
@@ -49,7 +49,7 @@
           id="game-canvas"
           width="960"
           height="540"
-          aria-label="Boomerang Hero game. Move with WASD or arrow keys, throw in the facing direction with Space, aim and throw with a mouse click, or activate level two switches with E to restore boomerang charges."
+          aria-label="Boomerang Hero game. Move with WASD or arrow keys, throw in the facing direction with Space, aim and throw with a mouse click. Level two starts with six boomerang charges; each throw uses one, and switches restore one."
         >
           Your browser does not support HTML5 Canvas.
         </canvas>
@@ -60,6 +60,7 @@
         <span><kbd>Space</kbd> throw in facing direction</span>
         <span>Click to aim and throw</span>
         <span>Defeat enemies with the returning boomerang</span>
+        <span>Level 2 starts with 6 charges; each throw costs 1</span>
         <span><kbd>E</kbd> activate nearby level 2 switches to restore 1 boomerang charge</span>
       </footer>
     </main>

@@ -110,6 +110,15 @@ h1 {
   color: #ff8374;
 }
 
+.hud-metric strong.resource-low {
+  color: #e7c56e;
+}
+
+.hud-metric strong.hud-resource-value {
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
 .hud-status {
   padding-left: 14px;
   border-left: 1px solid rgb(214 231 204 / 18%);
@@ -176,7 +185,7 @@ kbd {
   }
 
   .game-hud {
-    grid-template-columns: repeat(3, minmax(64px, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
     padding: 10px 12px;
   }

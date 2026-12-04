@@ -522,7 +522,7 @@ export class Game {
     ];
     this.exit = { x: WIDTH / 2, y: 112 };
     this.statusElement.textContent =
-      "Level 2: Defeat 3 enemies, activate 2 switches, then reach the exit.";
+      "Level 2: 6 boomerang charges. Each throw costs 1; switches restore 1.";
   }
 
   updateHud() {
@@ -554,6 +554,7 @@ export class Game {
       this.hud.resources.textContent = resourceText;
     }
     this.hud.resources.classList.toggle("resource-empty", this.levelNumber === 2 && this.boomerangCharges === 0);
+    this.hud.resources.classList.toggle("resource-low", this.levelNumber === 2 && this.boomerangCharges === 1);
     this.hud.time.classList.toggle("time-critical", this.levelTimeRemaining <= 30);
   }
 
