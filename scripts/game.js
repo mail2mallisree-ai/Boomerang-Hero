@@ -368,6 +368,12 @@ export class Game {
       return;
     }
 
+    if (boomerang.level !== this.levelNumber) {
+      this.statusElement.textContent =
+        "Level 2: Defeat 3 enemies, activate 2 switches, then reach the exit.";
+      return;
+    }
+
     this.statusElement.textContent = boomerang.defeatedCount > 0
       ? `Caught! Defeated ${boomerang.defeatedCount} enemy${boomerang.defeatedCount === 1 ? "" : "ies"}.`
       : "Boomerang caught! Recovering.";
@@ -484,8 +490,8 @@ export class Game {
       { x: 780, y: 175, activated: false, hazardIndex: 1 },
     ];
     this.hazards = [
-      { x: 365, y: 260, radius: 54, phaseOffset: 0, state: "warning", disabled: false },
-      { x: 620, y: 295, radius: 54, phaseOffset: 3.5, state: "active", disabled: false },
+      { x: 330, y: 260, radius: 54, phaseOffset: 0, state: "warning", disabled: false },
+      { x: 680, y: 390, radius: 54, phaseOffset: 3.5, state: "active", disabled: false },
     ];
     this.exit = { x: WIDTH / 2, y: 112 };
     this.statusElement.textContent =
