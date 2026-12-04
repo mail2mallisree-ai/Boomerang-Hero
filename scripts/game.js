@@ -302,9 +302,19 @@ export class Game {
     const minutes = Math.floor(totalSeconds / 60).toString().padStart(2, "0");
     const seconds = (totalSeconds % 60).toString().padStart(2, "0");
 
-    this.hud.level.textContent = `${this.levelNumber} / ${LEVEL_COUNT}`;
-    this.hud.score.textContent = this.score.toLocaleString();
-    this.hud.time.textContent = `${minutes}:${seconds}`;
+    const levelText = `${this.levelNumber} / ${LEVEL_COUNT}`;
+    const scoreText = this.score.toLocaleString();
+    const timeText = `${minutes}:${seconds}`;
+
+    if (this.hud.level.textContent !== levelText) {
+      this.hud.level.textContent = levelText;
+    }
+    if (this.hud.score.textContent !== scoreText) {
+      this.hud.score.textContent = scoreText;
+    }
+    if (this.hud.time.textContent !== timeText) {
+      this.hud.time.textContent = timeText;
+    }
     this.hud.time.classList.toggle("time-critical", this.levelTimeRemaining <= 30);
   }
 
