@@ -39,7 +39,7 @@ export class Input {
       this.keys.delete(event.code);
     });
 
-    window.addEventListener("blur", () => this.keys.clear());
+    window.addEventListener("blur", () => this.reset());
 
     canvas.addEventListener("pointermove", (event) => {
       this.updatePointer(event);
