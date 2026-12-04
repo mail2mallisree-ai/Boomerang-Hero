@@ -13,7 +13,9 @@ const BOOMERANG_CATCH_RADIUS = 22;
 const BOOMERANG_HIT_RADIUS = 7;
 const ENEMY_SPRITE_WIDTH = 48;
 const ENEMY_SPRITE_HEIGHT = 48;
-const HUD_BOTTOM = 90;
+const HUD_BAR_TOP = 56;
+const HUD_BAR_HEIGHT = 34;
+const HUD_BOTTOM = HUD_BAR_TOP + HUD_BAR_HEIGHT;
 const PLAYER_TOP_BOUNDARY = HUD_BOTTOM + PLAYER_SPRITE_HEIGHT / 2;
 const ENEMY_TOP_BOUNDARY = HUD_BOTTOM + ENEMY_SPRITE_HEIGHT / 2;
 const ENEMY_SPEED = 52;
@@ -826,7 +828,7 @@ export class Game {
 
   drawAttackIndicator(context) {
     const x = WIDTH - 194;
-    const y = 56;
+    const y = HUD_BAR_TOP;
     const width = 170;
     const cooldownProgress = 1 - this.attackCooldown / BOOMERANG_ATTACK_COOLDOWN;
     const label = this.attackCooldown > 0
@@ -836,7 +838,7 @@ export class Game {
         : "BOOMERANG READY";
 
     context.fillStyle = "rgb(16 25 35 / 68%)";
-    context.fillRect(x, y, width, 34);
+    context.fillRect(x, y, width, HUD_BAR_HEIGHT);
     context.fillStyle = "#f3f5e9";
     context.font = "600 11px Segoe UI, sans-serif";
     context.fillText(label, x + 9, y + 14);
@@ -848,7 +850,7 @@ export class Game {
 
   drawEnemyIndicator(context) {
     context.fillStyle = "rgb(16 25 35 / 68%)";
-    context.fillRect(24, 56, 184, 34);
+    context.fillRect(24, HUD_BAR_TOP, 184, HUD_BAR_HEIGHT);
     context.fillStyle = "#f3f5e9";
     context.font = "600 11px Segoe UI, sans-serif";
     context.fillText(`ENEMIES ${this.enemies.length}   DEFEATED ${this.defeatedEnemies}`, 33, 77);

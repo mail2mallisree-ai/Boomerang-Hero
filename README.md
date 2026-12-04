@@ -66,7 +66,7 @@ assets/player-sprites.svg  Player sprite sheet
 assets/enemy-sprites.svg   Enemy sprite sheet
 ```
 
-The canvas uses a 960 × 540 logical coordinate space and scales to fit the page. `main.js` validates the page elements, creates the `Input` and `Game` instances, and starts the animation loop. `input.js` converts keyboard and pointer events into consumable game actions. `game.js` owns the run state (`playing`, `won`, or `lost`), level progression, timers, enemy and boomerang simulation, hazards, switches, HUD updates, and Canvas drawing.
+The canvas uses a 960 × 540 logical coordinate space and scales to fit the page. Its top status strip is reserved from player and enemy movement so the in-canvas counters stay readable. `main.js` validates the page elements, creates the `Input` and `Game` instances, and starts the animation loop. `input.js` converts keyboard and pointer events into consumable game actions. `game.js` owns the run state (`playing`, `won`, or `lost`), level progression, timers, enemy and boomerang simulation, hazards, switches, HUD updates, and Canvas drawing.
 
 ## Manual gameplay check
 
