@@ -289,8 +289,10 @@ export class Game {
     nearbySwitch.activated = true;
     this.switchesActivated += 1;
     this.hazards[nearbySwitch.hazardIndex].disabled = true;
-    this.statusElement.textContent = `Switch ${this.switchesActivated}/${LEVEL_TWO_SWITCHES_REQUIRED} activated. Its hazard is disabled.`;
     this.updateLevelTwoProgress();
+    if (!this.exitUnlocked) {
+      this.statusElement.textContent = `Switch ${this.switchesActivated}/${LEVEL_TWO_SWITCHES_REQUIRED} activated. Its hazard is disabled.`;
+    }
   }
 
   resolveHazardCollision() {
@@ -300,6 +302,7 @@ export class Game {
 
     const hazard = this.hazards.find((activeHazard) =>
       activeHazard.state === "active" &&
+      !activeHazard.disabled &&
       Math.hypot(this.player.x - activeHazard.x, this.player.y - activeHazard.y) <
         activeHazard.radius + PLAYER_RADIUS * 0.6,
     );
@@ -582,6 +585,7 @@ export class Game {
     context.clearRect(0, 0, WIDTH, HEIGHT);
     this.drawBackdrop(context, time);
     this.drawScenery(context);
+    this.drawLevelTwoFeatures(context, time);
     this.drawAttackIndicator(context);
     this.drawEnemyIndicator(context);
     this.drawEnemies(context);
@@ -655,6 +659,98 @@ export class Game {
       context.lineTo(x + 4, y - 4);
       context.stroke();
     }
+  }
+
+  drawLevelTwoFeatures(context, time) {
+    if (this.levelNumber !== 2) {
+      return;
+    }
+
+    for (const hazard of this.hazards) {
+      const active = hazard.state === "active";
+      const warning = hazard.state === "warning";
+      const color = hazard.disabled ? "#a7c7ae" : active ? "#ed684f" : warning ? "#e7c56e" : "#7c9384";
+      const pulse = active ? 0.32 + Math.sin(time * 8) * 0.08 : warning ? 0.2 : 0.11;
+
+      context.fillStyle = color;
+      context.globalAlpha = pulse;
+      context.beginPath();
+      context.arc(hazard.x, hazard.y, hazard.radius, 0, Math.PI * 2);
+      context.fill();
+      context.globalAlpha = 1;
+      context.strokeStyle = color;
+      context.lineWidth = active ? 4 : 2;
+      context.setLineDash(warning ? [7, 5] : []);
+      context.beginPath();
+      context.arc(hazard.x, hazard.y, hazard.radius - 3, 0, Math.PI * 2);
+      context.stroke();
+      context.setLineDash([]);
+
+      if (active) {
+        context.fillStyle = color;
+        context.beginPath();
+        context.moveTo(hazard.x - 8, hazard.y + 12);
+        context.lineTo(hazard.x, hazard.y - 17 - Math.sin(time * 10) * 5);
+        context.lineTo(hazard.x + 8, hazard.y + 12);
+        context.closePath();
+        context.fill();
+      }
+
+      context.fillStyle = "#f3f5e9";
+      context.font = "600 10px Segoe UI, sans-serif";
+      context.textAlign = "center";
+      context.fillText(hazard.disabled ? "SAFE" : active ? "DANGER" : warning ? "WARNING" : "COOL", hazard.x, hazard.y + hazard.radius + 15);
+      context.textAlign = "left";
+    }
+
+    for (const environmentSwitch of this.switches) {
+      const nearby = Math.hypot(
+        this.player.x - environmentSwitch.x,
+        this.player.y - environmentSwitch.y,
+      ) <= SWITCH_INTERACTION_RADIUS;
+
+      context.fillStyle = "#302e2a";
+      context.fillRect(environmentSwitch.x - 15, environmentSwitch.y - 7, 30, 25);
+      context.fillStyle = environmentSwitch.activated ? "#a7c7ae" : "#b95e3e";
+      context.beginPath();
+      context.arc(environmentSwitch.x, environmentSwitch.y - 5, 13, 0, Math.PI * 2);
+      context.fill();
+      context.strokeStyle = "#f3f5e9";
+      context.lineWidth = 2;
+      context.beginPath();
+      context.moveTo(environmentSwitch.x, environmentSwitch.y - 5);
+      context.lineTo(
+        environmentSwitch.x + (environmentSwitch.activated ? 6 : -5),
+        environmentSwitch.y + (environmentSwitch.activated ? -13 : -9),
+      );
+      context.stroke();
+
+      if (nearby && !environmentSwitch.activated) {
+        context.fillStyle = "#f3f5e9";
+        context.font = "700 12px Segoe UI, sans-serif";
+        context.textAlign = "center";
+        context.fillText("E - ACTIVATE", environmentSwitch.x, environmentSwitch.y + 36);
+        context.textAlign = "left";
+      }
+    }
+
+    context.save();
+    context.translate(this.exit.x, this.exit.y);
+    context.strokeStyle = this.exitUnlocked ? "#a7c7ae" : "#b95e3e";
+    context.lineWidth = 5;
+    context.beginPath();
+    context.moveTo(-25, 29);
+    context.lineTo(-25, 0);
+    context.arc(0, 0, 25, Math.PI, 0);
+    context.lineTo(25, 29);
+    context.stroke();
+    context.fillStyle = this.exitUnlocked ? "rgb(167 199 174 / 30%)" : "rgb(185 94 62 / 24%)";
+    context.fillRect(-18, 8, 36, 21);
+    context.fillStyle = "#f3f5e9";
+    context.font = "700 10px Segoe UI, sans-serif";
+    context.textAlign = "center";
+    context.fillText(this.exitUnlocked ? "EXIT OPEN" : "LOCKED", 0, 43);
+    context.restore();
   }
 
   drawAttackIndicator(context) {
