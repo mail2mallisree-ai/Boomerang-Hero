@@ -1,6 +1,10 @@
 const WIDTH = 960;
 const HEIGHT = 540;
 const PLAYER_SPEED = 230;
+const PLAYER_RADIUS = 42;
+const PLAYER_SPRITE_WIDTH = 48;
+const PLAYER_SPRITE_HEIGHT = 64;
+const PLAYER_ANIMATION_RATE = 12;
 const BOOMERANG_SPEED = 520;
 
 export class Game {
@@ -9,7 +13,12 @@ export class Game {
     this.context = canvas.getContext("2d");
     this.input = input;
     this.statusElement = statusElement;
-    this.player = { x: WIDTH / 2, y: HEIGHT / 2, facing: 0 };
+    this.player = { x: WIDTH / 2, y: HEIGHT / 2, facing: 0, moving: false };
+    this.playerSprite = new Image();
+    this.playerSprite.addEventListener("error", () => {
+      this.statusElement.textContent = "Player sprite failed to load.";
+    }, { once: true });
+    this.playerSprite.src = new URL("../assets/player-sprites.svg", import.meta.url).href;
     this.boomerang = null;
     this.lastTime = 0;
     this.animationFrame = 0;
@@ -44,8 +53,9 @@ export class Game {
       Number(this.input.keys.has("ArrowDown") || this.input.keys.has("KeyS")) -
       Number(this.input.keys.has("ArrowUp") || this.input.keys.has("KeyW"));
     const length = Math.hypot(horizontal, vertical);
+    this.player.moving = length > 0;
 
-    if (length > 0) {
+    if (this.player.moving) {
       const moveX = horizontal / length;
       const moveY = vertical / length;
       this.player.x += moveX * PLAYER_SPEED * deltaTime;
@@ -53,8 +63,8 @@ export class Game {
       this.player.facing = Math.atan2(moveY, moveX);
     }
 
-    this.player.x = Math.max(34, Math.min(WIDTH - 34, this.player.x));
-    this.player.y = Math.max(54, Math.min(HEIGHT - 34, this.player.y));
+    this.player.x = Math.max(PLAYER_RADIUS, Math.min(WIDTH - PLAYER_RADIUS, this.player.x));
+    this.player.y = Math.max(46 + PLAYER_RADIUS, Math.min(HEIGHT - PLAYER_RADIUS, this.player.y));
 
     if (this.input.consumeThrowRequest() && !this.boomerang) {
       const aimX = this.input.pointer.x - this.player.x;
@@ -107,7 +117,7 @@ export class Game {
     context.clearRect(0, 0, WIDTH, HEIGHT);
     this.drawBackdrop(context, time);
     this.drawScenery(context);
-    this.drawPlayer(context);
+    this.drawPlayer(context, time);
 
     if (this.boomerang) {
       this.drawBoomerang(context, time);
@@ -189,37 +199,32 @@ export class Game {
     context.restore();
   }
 
-  drawPlayer(context) {
+  drawPlayer(context, time) {
     const player = this.player;
+    const frame = player.moving ? 1 + Math.floor(time * PLAYER_ANIMATION_RATE) % 3 : 0;
+
     context.save();
     context.translate(player.x, player.y);
     context.rotate(player.facing);
 
     context.fillStyle = "rgb(21 34 39 / 25%)";
     context.beginPath();
-    context.ellipse(0, 14, 21, 8, 0, 0, Math.PI * 2);
+    context.ellipse(0, PLAYER_SPRITE_HEIGHT / 2 - 3, 21, 8, 0, 0, Math.PI * 2);
     context.fill();
 
-    context.fillStyle = "#e7c56e";
-    context.beginPath();
-    context.arc(0, 1, 16, 0, Math.PI * 2);
-    context.fill();
-    context.fillStyle = "#f4e3b2";
-    context.beginPath();
-    context.arc(5, -2, 10, 0, Math.PI * 2);
-    context.fill();
-
-    context.fillStyle = "#293d3d";
-    context.beginPath();
-    context.arc(9, -4, 2, 0, Math.PI * 2);
-    context.fill();
-    context.fillStyle = "#b76546";
-    context.beginPath();
-    context.moveTo(-14, -9);
-    context.lineTo(-27, 0);
-    context.lineTo(-14, 8);
-    context.closePath();
-    context.fill();
+    if (this.playerSprite.complete && this.playerSprite.naturalWidth > 0) {
+      context.drawImage(
+        this.playerSprite,
+        frame * PLAYER_SPRITE_WIDTH,
+        0,
+        PLAYER_SPRITE_WIDTH,
+        PLAYER_SPRITE_HEIGHT,
+        -PLAYER_SPRITE_WIDTH / 2,
+        -PLAYER_SPRITE_HEIGHT / 2,
+        PLAYER_SPRITE_WIDTH,
+        PLAYER_SPRITE_HEIGHT,
+      );
+    }
 
     context.restore();
   }
