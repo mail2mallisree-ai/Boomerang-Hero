@@ -27,6 +27,7 @@ const POINTS_PER_ENEMY = 500;
 const TUTORIAL_MOVEMENT_DISTANCE = 90;
 const LEVEL_NAMES = ["SUNNY OUTBACK", "RED ROCK PASS"];
 const LEVEL_TWO_SWITCHES_REQUIRED = 2;
+const LEVEL_TWO_BOOMERANG_CAPACITY = 6;
 const LEVEL_TWO_ENEMY_SPAWN_INTERVAL = 2.8;
 const LEVEL_TWO_ENEMY_SPEED = 68;
 const SWITCH_INTERACTION_RADIUS = 62;
@@ -71,6 +72,8 @@ export class Game {
     this.hazardHitCooldown = 0;
     this.exitUnlocked = false;
     this.score = 0;
+    this.boomerangCharges = LEVEL_TWO_BOOMERANG_CAPACITY;
+    this.boomerangChargesUsed = 0;
     this.gameState = "playing";
     this.boomerang = null;
     this.attackCooldown = 0;
@@ -173,6 +176,16 @@ export class Game {
     const throwRequest = this.input.consumeThrowRequest();
     if (throwRequest && this.tutorialStep === "move") {
       this.statusElement.textContent = "Move first: use WASD or arrow keys.";
+    } else if (
+      throwRequest &&
+      !this.boomerang &&
+      this.levelNumber === 2 &&
+      this.boomerangCharges === 0
+    ) {
+      const hasUnactivatedSwitch = this.switches.some((environmentSwitch) => !environmentSwitch.activated);
+      this.statusElement.textContent = hasUnactivatedSwitch
+        ? "No boomerang charges left. Activate an unused switch to restore one."
+        : "No boomerang charges left. All switches are already used.";
     } else if (throwRequest && !this.boomerang && this.attackCooldown === 0) {
       const angle = this.getThrowAngle(throwRequest);
       this.boomerang = {
@@ -186,6 +199,10 @@ export class Game {
       };
       this.player.facing = angle;
       this.attackCooldown = BOOMERANG_ATTACK_COOLDOWN;
+      if (this.levelNumber === 2) {
+        this.boomerangCharges -= 1;
+        this.boomerangChargesUsed += 1;
+      }
       if (this.tutorialStep === "throw") {
         this.tutorialStep = "return";
         this.statusElement.textContent = "Return: Watch it come back and catch it to continue.";
@@ -289,9 +306,17 @@ export class Game {
     nearbySwitch.activated = true;
     this.switchesActivated += 1;
     this.hazards[nearbySwitch.hazardIndex].disabled = true;
+    const chargeRestored = this.boomerangCharges < LEVEL_TWO_BOOMERANG_CAPACITY;
+    if (chargeRestored) {
+      this.boomerangCharges += 1;
+    }
     this.updateLevelTwoProgress();
     if (!this.exitUnlocked) {
-      this.statusElement.textContent = `Switch ${this.switchesActivated}/${LEVEL_TWO_SWITCHES_REQUIRED} activated. Its hazard is disabled.`;
+      const chargeMessage = chargeRestored
+        ? "1 boomerang charge restored."
+        : "Charge reserve already full.";
+      this.statusElement.textContent =
+        `Switch ${this.switchesActivated}/${LEVEL_TWO_SWITCHES_REQUIRED} activated. Its hazard is disabled. ${chargeMessage}`;
     }
   }
 
@@ -485,6 +510,8 @@ export class Game {
     this.hazardCycleTime = 0;
     this.hazardHitCooldown = 0;
     this.exitUnlocked = false;
+    this.boomerangCharges = LEVEL_TWO_BOOMERANG_CAPACITY;
+    this.boomerangChargesUsed = 0;
     this.switches = [
       { x: 180, y: 365, activated: false, hazardIndex: 0 },
       { x: 780, y: 175, activated: false, hazardIndex: 1 },
@@ -507,6 +534,9 @@ export class Game {
     const scoreText = this.score.toLocaleString();
     const timeText = `${minutes}:${seconds}`;
     const objectiveText = this.getObjectiveText();
+    const resourceText = this.levelNumber === 2
+      ? `${this.boomerangCharges}/${LEVEL_TWO_BOOMERANG_CAPACITY} (${this.boomerangChargesUsed} spent)`
+      : "Unlimited";
 
     if (this.hud.level.textContent !== levelText) {
       this.hud.level.textContent = levelText;
@@ -520,6 +550,10 @@ export class Game {
     if (this.hud.objective.textContent !== objectiveText) {
       this.hud.objective.textContent = objectiveText;
     }
+    if (this.hud.resources.textContent !== resourceText) {
+      this.hud.resources.textContent = resourceText;
+    }
+    this.hud.resources.classList.toggle("resource-empty", this.levelNumber === 2 && this.boomerangCharges === 0);
     this.hud.time.classList.toggle("time-critical", this.levelTimeRemaining <= 30);
   }
 

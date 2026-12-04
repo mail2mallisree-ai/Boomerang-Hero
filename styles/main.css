@@ -52,7 +52,7 @@ h1 {
 
 .game-hud {
   display: grid;
-  grid-template-columns: repeat(3, minmax(54px, 0.38fr)) minmax(140px, 1.3fr) minmax(160px, 2fr);
+  grid-template-columns: repeat(4, minmax(54px, 0.38fr)) minmax(140px, 1.3fr) minmax(160px, 2fr);
   gap: 12px;
   align-items: center;
   margin-bottom: 14px;
@@ -103,6 +103,10 @@ h1 {
 }
 
 .hud-metric strong.time-critical {
+  color: #ff8374;
+}
+
+.hud-metric strong.resource-empty {
   color: #ff8374;
 }
 
