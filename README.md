@@ -24,7 +24,7 @@ The game uses JavaScript modules, Canvas 2D, and `ResizeObserver`; serving the f
 | `E` | Activate a nearby Level 2 switch |
 | `R` | Restart the full run at any time |
 
-The boomerang travels outward, then homes back to the moving player. Enemies are defeated when the returning boomerang crosses them. A short recovery delay applies between throws.
+The boomerang travels outward, then homes back to the moving player. Enemies are defeated when the returning boomerang crosses them. A 0.45-second recovery delay applies between throws.
 
 ## HUD and scoring
 
@@ -48,9 +48,9 @@ The level timer and enemy spawning stay paused until the tutorial is complete. D
 
 ### Level 2: Red Rock Pass
 
-Defeat 3 enemies, activate both switches, then touch the exit gate near the top-center of the canvas. Level 2 has faster enemy pursuit and can have up to 4 enemies on screen.
+Defeat 3 enemies, activate both switches, then touch the exit gate near the top-center of the canvas. Level 2 enemies pursue faster, spawn every 2.8 seconds, and can have up to 4 enemies on screen.
 
-Two hazard zones cycle through warning, active, and cooldown phases. Contact knocks the player away and costs 8 seconds. Each switch permanently disables its linked hazard and can restore 1 boomerang charge, up to the 6-charge cap, so switch visits are important for both safety and ammunition.
+Two hazard zones cycle through a 1.5-second warning, a 2.5-second active phase, and cooldown within a 7-second cycle. Contact knocks the player away and costs 8 seconds. Each switch permanently disables its linked hazard and can restore 1 boomerang charge, up to the 6-charge cap, so switch visits are important for both safety and ammunition.
 
 The run ends in victory when the unlocked exit is reached. The run ends in defeat when the level timer reaches zero, including when hazard penalties drain it. Press `R` or use the terminal retry button to reset the entire run, including score, level, timers, enemies, switches, hazards, charges, and tutorial progress.
 
@@ -68,6 +68,15 @@ assets/enemy-sprites.svg   Enemy sprite sheet
 
 The canvas uses a 960 × 540 logical coordinate space and scales to fit the page. Its top status strip is reserved from player and enemy movement so the in-canvas counters stay readable. `main.js` validates the page elements, creates the `Input` and `Game` instances, and starts the animation loop. `input.js` converts keyboard and pointer events into consumable game actions. `game.js` owns the run state (`playing`, `won`, or `lost`), level progression, timers, enemy and boomerang simulation, hazards, switches, HUD updates, and Canvas drawing.
 
-## Manual gameplay check
+## Manual gameplay checklist
 
-There is no separate build or test runner. For a quick browser smoke test, confirm that you can complete the Level 1 tutorial, reach Level 2, spend charges by throwing, restore charges at switches, disable hazards, unlock the exit after the objectives are met, win at the exit, and restart with both `R` and the terminal button.
+There is no separate build or test runner. For a browser smoke test:
+
+1. Move to the screen edges and confirm the player stays in bounds and clear of the top status strip.
+2. Complete the Level 1 move/throw/catch tutorial and verify the timer stays paused until the enemy challenge.
+3. Defeat enemies and confirm the score increases by 500 each and Level 2 starts with a fresh timer.
+4. In Level 2, spend charges by throwing; verify throws stop at zero and switches restore charges up to the cap.
+5. Enter a warning/active hazard and confirm the warning, knockback, and 8-second penalty; activate its switch and confirm the hazard remains disabled.
+6. Confirm the exit stays locked until 3 enemies are defeated and both switches are active, then reach it to win.
+7. Restart with `R` and with the terminal retry button. Confirm the level, score, timer, resources, objectives, and tutorial all reset.
+8. Repeat at a narrow viewport and confirm the HUD and controls do not cause horizontal scrolling.
