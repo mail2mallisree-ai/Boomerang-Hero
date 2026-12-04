@@ -15,8 +15,26 @@
           <p class="eyebrow">A tiny canvas adventure</p>
           <h1>Boomerang Hero</h1>
         </div>
-        <p class="game-status" id="game-status" aria-live="polite">Ready for adventure</p>
       </header>
+
+      <section class="game-hud" aria-label="Game HUD">
+        <div class="hud-metric">
+          <span class="hud-label">Level</span>
+          <strong id="hud-level">1 / 2</strong>
+        </div>
+        <div class="hud-metric">
+          <span class="hud-label">Score</span>
+          <strong id="hud-score">0</strong>
+        </div>
+        <div class="hud-metric">
+          <span class="hud-label">Time</span>
+          <strong id="hud-time">02:30</strong>
+        </div>
+        <div class="hud-status">
+          <span class="hud-label">Status</span>
+          <p id="game-status" aria-live="polite">Defeat 3 enemies to advance</p>
+        </div>
+      </section>
 
       <section class="game-frame" aria-label="Game area">
         <canvas

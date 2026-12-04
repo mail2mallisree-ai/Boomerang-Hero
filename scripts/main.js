@@ -2,12 +2,20 @@ import { Game } from "./game.js";
 import { Input } from "./input.js";
 
 const canvas = document.querySelector("#game-canvas");
-const status = document.querySelector("#game-status");
+const hud = {
+  level: document.querySelector("#hud-level"),
+  score: document.querySelector("#hud-score"),
+  time: document.querySelector("#hud-time"),
+  status: document.querySelector("#game-status"),
+};
 
-if (!(canvas instanceof HTMLCanvasElement) || !(status instanceof HTMLElement)) {
-  throw new Error("Boomerang Hero could not find its canvas or status element.");
+if (
+  !(canvas instanceof HTMLCanvasElement) ||
+  !Object.values(hud).every((element) => element instanceof HTMLElement)
+) {
+  throw new Error("Boomerang Hero could not find its canvas or HUD elements.");
 }
 
 const input = new Input(canvas);
-const game = new Game(canvas, input, status);
+const game = new Game(canvas, input, hud);
 game.start();
