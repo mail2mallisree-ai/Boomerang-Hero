@@ -13,6 +13,9 @@ const BOOMERANG_CATCH_RADIUS = 22;
 const BOOMERANG_HIT_RADIUS = 7;
 const ENEMY_SPRITE_WIDTH = 48;
 const ENEMY_SPRITE_HEIGHT = 48;
+const HUD_BOTTOM = 90;
+const PLAYER_TOP_BOUNDARY = HUD_BOTTOM + PLAYER_SPRITE_HEIGHT / 2;
+const ENEMY_TOP_BOUNDARY = HUD_BOTTOM + ENEMY_SPRITE_HEIGHT / 2;
 const ENEMY_SPEED = 52;
 const ENEMY_PLAYER_DISTANCE = 260;
 const ENEMY_MIN_DISTANCE = 180;
@@ -175,7 +178,7 @@ export class Game {
     }
 
     this.player.x = Math.max(PLAYER_RADIUS, Math.min(WIDTH - PLAYER_RADIUS, this.player.x));
-    this.player.y = Math.max(46 + PLAYER_RADIUS, Math.min(HEIGHT - PLAYER_RADIUS, this.player.y));
+    this.player.y = Math.max(PLAYER_TOP_BOUNDARY, Math.min(HEIGHT - PLAYER_RADIUS, this.player.y));
     this.updateHazards(deltaTime);
 
     if (this.input.consumeInteractRequest()) {
@@ -367,7 +370,7 @@ export class Game {
     this.player.x = hazard.x + Math.cos(angle) * knockbackDistance;
     this.player.y = hazard.y + Math.sin(angle) * knockbackDistance;
     this.player.x = Math.max(PLAYER_RADIUS, Math.min(WIDTH - PLAYER_RADIUS, this.player.x));
-    this.player.y = Math.max(46 + PLAYER_RADIUS, Math.min(HEIGHT - PLAYER_RADIUS, this.player.y));
+    this.player.y = Math.max(PLAYER_TOP_BOUNDARY, Math.min(HEIGHT - PLAYER_RADIUS, this.player.y));
     this.levelTimeRemaining = Math.max(0, this.levelTimeRemaining - HAZARD_TIME_PENALTY);
     this.hazardHitCooldown = HAZARD_HIT_COOLDOWN;
 
@@ -456,7 +459,7 @@ export class Game {
       }
 
       enemy.x = Math.max(ENEMY_SPRITE_WIDTH / 2, Math.min(WIDTH - ENEMY_SPRITE_WIDTH / 2, enemy.x));
-      enemy.y = Math.max(46 + ENEMY_SPRITE_HEIGHT / 2, Math.min(HEIGHT - ENEMY_SPRITE_HEIGHT / 2, enemy.y));
+      enemy.y = Math.max(ENEMY_TOP_BOUNDARY, Math.min(HEIGHT - ENEMY_SPRITE_HEIGHT / 2, enemy.y));
     }
   }
 
@@ -472,7 +475,7 @@ export class Game {
 
     const verticalOffsets = [0, -90, 90, -140];
     const y = Math.max(
-      46 + ENEMY_SPRITE_HEIGHT / 2,
+      ENEMY_TOP_BOUNDARY,
       Math.min(HEIGHT - ENEMY_SPRITE_HEIGHT / 2, this.player.y + verticalOffsets[this.enemySpawnCount % verticalOffsets.length]),
     );
 
@@ -961,7 +964,7 @@ export class Game {
   }
 
   isOutside(entity) {
-    return entity.x < -24 || entity.x > WIDTH + 24 || entity.y < 46 || entity.y > HEIGHT + 24;
+    return entity.x < -24 || entity.x > WIDTH + 24 || entity.y < HUD_BOTTOM || entity.y > HEIGHT + 24;
   }
 
   resizeCanvas() {
