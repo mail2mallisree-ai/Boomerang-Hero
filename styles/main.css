@@ -52,7 +52,7 @@ h1 {
 
 .game-hud {
   display: grid;
-  grid-template-columns: repeat(3, minmax(74px, 0.55fr)) minmax(200px, 2fr);
+  grid-template-columns: repeat(3, minmax(64px, 0.42fr)) minmax(180px, 1.3fr) minmax(200px, 2fr);
   gap: 12px;
   align-items: center;
   margin-bottom: 14px;
@@ -83,6 +83,23 @@ h1 {
   color: #f3f5e9;
   font-size: 1.05rem;
   font-variant-numeric: tabular-nums;
+}
+
+.hud-objective {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+  padding-left: 14px;
+  border-left: 1px solid rgb(214 231 204 / 18%);
+}
+
+.hud-objective strong {
+  overflow: hidden;
+  color: #f3f5e9;
+  font-size: 0.82rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .hud-metric strong.time-critical {
@@ -158,6 +175,17 @@ kbd {
     grid-template-columns: repeat(3, minmax(64px, 1fr));
     gap: 10px;
     padding: 10px 12px;
+  }
+
+  .hud-objective {
+    grid-column: 1 / -1;
+    padding: 8px 0 0;
+    border-top: 1px solid rgb(214 231 204 / 18%);
+    border-left: 0;
+  }
+
+  .hud-objective strong {
+    white-space: normal;
   }
 
   .hud-status {

@@ -6,6 +6,7 @@ const hud = {
   level: document.querySelector("#hud-level"),
   score: document.querySelector("#hud-score"),
   time: document.querySelector("#hud-time"),
+  objective: document.querySelector("#hud-objective"),
   status: document.querySelector("#game-status"),
 };
 

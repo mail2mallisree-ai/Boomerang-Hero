@@ -15,6 +15,7 @@ export class Input {
     this.keys = new Set();
     this.pointer = { x: 720, y: 270 };
     this.throwRequest = null;
+    this.interactRequested = false;
 
     window.addEventListener("keydown", (event) => {
       if (MOVEMENT_KEYS.has(event.code) || event.code === "Space") {
@@ -24,6 +25,9 @@ export class Input {
       this.keys.add(event.code);
       if (event.code === "Space" && !event.repeat) {
         this.throwRequest = { type: "direction" };
+      }
+      if (event.code === "KeyE" && !event.repeat) {
+        this.interactRequested = true;
       }
     });
 
@@ -58,5 +62,11 @@ export class Input {
     const request = this.throwRequest;
     this.throwRequest = null;
     return request;
+  }
+
+  consumeInteractRequest() {
+    const requested = this.interactRequested;
+    this.interactRequested = false;
+    return requested;
   }
 }
