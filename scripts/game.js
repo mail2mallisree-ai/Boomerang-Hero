@@ -20,13 +20,19 @@ const ENEMY_MAX_COUNT = 4;
 const ENEMY_FIRST_SPAWN_DELAY = 0.8;
 const ENEMY_SPAWN_INTERVAL = 4;
 const ENEMY_ANIMATION_RATE = 9;
+const LEVEL_COUNT = 2;
+const LEVEL_DURATION_SECONDS = 150;
+const ENEMIES_PER_LEVEL = 3;
+const POINTS_PER_ENEMY = 500;
+const LEVEL_NAMES = ["SUNNY OUTBACK", "RED ROCK PASS"];
 
 export class Game {
-  constructor(canvas, input, statusElement) {
+  constructor(canvas, input, hud) {
     this.canvas = canvas;
     this.context = canvas.getContext("2d");
     this.input = input;
-    this.statusElement = statusElement;
+    this.hud = hud;
+    this.statusElement = hud.status;
     this.player = { x: WIDTH / 2, y: HEIGHT / 2, facing: 0, moving: false };
     this.playerSprite = new Image();
     this.playerSprite.addEventListener("error", () => {
@@ -42,6 +48,11 @@ export class Game {
     this.enemySpawnTimer = ENEMY_FIRST_SPAWN_DELAY;
     this.enemySpawnCount = 0;
     this.defeatedEnemies = 0;
+    this.levelNumber = 1;
+    this.levelDefeats = 0;
+    this.levelTimeRemaining = LEVEL_DURATION_SECONDS;
+    this.score = 0;
+    this.gameState = "playing";
     this.boomerang = null;
     this.attackCooldown = 0;
     this.lastTime = 0;
@@ -54,6 +65,7 @@ export class Game {
     this.resizeObserver = new ResizeObserver(() => this.resizeCanvas());
     this.resizeObserver.observe(canvas);
     this.resizeCanvas();
+    this.updateHud();
   }
 
   start() {
@@ -70,6 +82,18 @@ export class Game {
   }
 
   update(deltaTime) {
+    if (this.gameState !== "playing") {
+      return;
+    }
+
+    this.levelTimeRemaining = Math.max(0, this.levelTimeRemaining - deltaTime);
+    if (this.levelTimeRemaining === 0) {
+      this.gameState = "lost";
+      this.statusElement.textContent = `Time up! Level ${this.levelNumber} ended.`;
+      this.updateHud();
+      return;
+    }
+
     const wasCoolingDown = this.attackCooldown > 0;
     this.attackCooldown = Math.max(0, this.attackCooldown - deltaTime);
     if (wasCoolingDown && this.attackCooldown === 0 && !this.boomerang) {
@@ -107,6 +131,7 @@ export class Game {
         phase: "outbound",
         age: 0,
         defeatedCount: 0,
+        level: this.levelNumber,
       };
       this.player.facing = angle;
       this.attackCooldown = BOOMERANG_ATTACK_COOLDOWN;
@@ -116,6 +141,7 @@ export class Game {
     }
 
     if (!this.boomerang) {
+      this.updateHud();
       return;
     }
 
@@ -136,11 +162,8 @@ export class Game {
       const distance = Math.hypot(offsetX, offsetY);
 
       if (distance <= BOOMERANG_CATCH_RADIUS) {
-        this.boomerang = null;
-        this.attackCooldown = BOOMERANG_ATTACK_COOLDOWN;
-        this.statusElement.textContent = boomerang.defeatedCount > 0
-          ? `Caught! Defeated ${boomerang.defeatedCount} enemy${boomerang.defeatedCount === 1 ? "" : "ies"}.`
-          : "Boomerang caught! Recovering.";
+        this.catchBoomerang(boomerang);
+        this.updateHud();
         return;
       }
 
@@ -153,14 +176,25 @@ export class Game {
       boomerang.y += Math.sin(returnAngle) * travelDistance;
       this.defeatEnemiesOnReturn(boomerang, previousX, previousY, boomerang.x, boomerang.y);
 
+      if (this.gameState !== "playing") {
+        this.updateHud();
+        return;
+      }
+
       if (Math.hypot(this.player.x - boomerang.x, this.player.y - boomerang.y) <= BOOMERANG_CATCH_RADIUS) {
-        this.boomerang = null;
-        this.attackCooldown = BOOMERANG_ATTACK_COOLDOWN;
-        this.statusElement.textContent = boomerang.defeatedCount > 0
-          ? `Caught! Defeated ${boomerang.defeatedCount} enemy${boomerang.defeatedCount === 1 ? "" : "ies"}.`
-          : "Boomerang caught! Recovering.";
+        this.catchBoomerang(boomerang);
       }
     }
+
+    this.updateHud();
+  }
+
+  catchBoomerang(boomerang) {
+    this.boomerang = null;
+    this.attackCooldown = BOOMERANG_ATTACK_COOLDOWN;
+    this.statusElement.textContent = boomerang.defeatedCount > 0
+      ? `Caught! Defeated ${boomerang.defeatedCount} enemy${boomerang.defeatedCount === 1 ? "" : "ies"}.`
+      : "Boomerang caught! Recovering.";
   }
 
   updateEnemies(deltaTime) {
@@ -217,6 +251,10 @@ export class Game {
   }
 
   defeatEnemiesOnReturn(boomerang, startX, startY, endX, endY) {
+    if (boomerang.level !== this.levelNumber) {
+      return;
+    }
+
     let defeatedThisStep = 0;
     this.enemies = this.enemies.filter((enemy) => {
       if (!this.segmentHitsEnemySprite(startX, startY, endX, endY, enemy)) {
@@ -230,8 +268,44 @@ export class Game {
     if (defeatedThisStep > 0) {
       boomerang.defeatedCount += defeatedThisStep;
       this.defeatedEnemies += defeatedThisStep;
-      this.statusElement.textContent = `${defeatedThisStep === 1 ? "Enemy" : "Enemies"} defeated! ${this.defeatedEnemies} total.`;
+      this.levelDefeats += defeatedThisStep;
+      this.score += defeatedThisStep * POINTS_PER_ENEMY;
+
+      if (this.levelDefeats >= ENEMIES_PER_LEVEL) {
+        this.completeLevel();
+      } else {
+        const remaining = ENEMIES_PER_LEVEL - this.levelDefeats;
+        this.statusElement.textContent = `${defeatedThisStep === 1 ? "Enemy" : "Enemies"} defeated! +${defeatedThisStep * POINTS_PER_ENEMY} points. ${remaining} to advance.`;
+      }
     }
+  }
+
+  completeLevel() {
+    if (this.levelNumber === LEVEL_COUNT) {
+      this.gameState = "won";
+      this.boomerang = null;
+      this.statusElement.textContent = "Victory! Both levels cleared.";
+      return;
+    }
+
+    this.levelNumber += 1;
+    this.levelDefeats = 0;
+    this.levelTimeRemaining = LEVEL_DURATION_SECONDS;
+    this.enemySpawnTimer = ENEMY_FIRST_SPAWN_DELAY;
+    this.enemySpawnCount = 0;
+    this.enemies = [];
+    this.statusElement.textContent = `Level ${this.levelNumber}! Defeat ${ENEMIES_PER_LEVEL} enemies to advance.`;
+  }
+
+  updateHud() {
+    const totalSeconds = Math.ceil(this.levelTimeRemaining);
+    const minutes = Math.floor(totalSeconds / 60).toString().padStart(2, "0");
+    const seconds = (totalSeconds % 60).toString().padStart(2, "0");
+
+    this.hud.level.textContent = `${this.levelNumber} / ${LEVEL_COUNT}`;
+    this.hud.score.textContent = this.score.toLocaleString();
+    this.hud.time.textContent = `${minutes}:${seconds}`;
+    this.hud.time.classList.toggle("time-critical", this.levelTimeRemaining <= 30);
   }
 
   segmentHitsEnemySprite(startX, startY, endX, endY, enemy) {
@@ -299,8 +373,13 @@ export class Game {
 
   drawBackdrop(context, time) {
     const sky = context.createLinearGradient(0, 0, 0, HEIGHT);
-    sky.addColorStop(0, "#244950");
-    sky.addColorStop(1, "#8ca66d");
+    if (this.levelNumber === 1) {
+      sky.addColorStop(0, "#244950");
+      sky.addColorStop(1, "#8ca66d");
+    } else {
+      sky.addColorStop(0, "#513c4a");
+      sky.addColorStop(1, "#b87558");
+    }
     context.fillStyle = sky;
     context.fillRect(0, 0, WIDTH, HEIGHT);
 
@@ -326,7 +405,7 @@ export class Game {
     context.fillRect(0, 0, WIDTH, 46);
     context.fillStyle = "#f3f5e9";
     context.font = "600 16px Segoe UI, sans-serif";
-    context.fillText("THE SUNNY OUTBACK", 24, 29);
+    context.fillText(`LEVEL ${this.levelNumber} - ${LEVEL_NAMES[this.levelNumber - 1]}`, 24, 29);
     context.textAlign = "right";
     context.fillText(`WIND  ${(Math.sin(time * 0.7) * 0.4 + 0.6).toFixed(1)}`, WIDTH - 24, 29);
     context.textAlign = "left";
