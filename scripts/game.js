@@ -230,7 +230,7 @@ export class Game {
     if (defeatedThisStep > 0) {
       boomerang.defeatedCount += defeatedThisStep;
       this.defeatedEnemies += defeatedThisStep;
-      this.statusElement.textContent = `Enemy${defeatedThisStep === 1 ? "" : "ies"} defeated! ${this.defeatedEnemies} total.`;
+      this.statusElement.textContent = `${defeatedThisStep === 1 ? "Enemy" : "Enemies"} defeated! ${this.defeatedEnemies} total.`;
     }
   }
 
