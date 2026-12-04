@@ -24,6 +24,7 @@ const LEVEL_COUNT = 2;
 const LEVEL_DURATION_SECONDS = 150;
 const ENEMIES_PER_LEVEL = 3;
 const POINTS_PER_ENEMY = 500;
+const TUTORIAL_MOVEMENT_DISTANCE = 90;
 const LEVEL_NAMES = ["SUNNY OUTBACK", "RED ROCK PASS"];
 
 export class Game {
@@ -51,6 +52,8 @@ export class Game {
     this.levelNumber = 1;
     this.levelDefeats = 0;
     this.levelTimeRemaining = LEVEL_DURATION_SECONDS;
+    this.tutorialStep = "move";
+    this.tutorialMovementDistance = 0;
     this.score = 0;
     this.gameState = "playing";
     this.boomerang = null;
@@ -65,6 +68,7 @@ export class Game {
     this.resizeObserver = new ResizeObserver(() => this.resizeCanvas());
     this.resizeObserver.observe(canvas);
     this.resizeCanvas();
+    this.statusElement.textContent = "Move with WASD or arrow keys to explore.";
     this.updateHud();
   }
 
@@ -86,12 +90,15 @@ export class Game {
       return;
     }
 
-    this.levelTimeRemaining = Math.max(0, this.levelTimeRemaining - deltaTime);
-    if (this.levelTimeRemaining === 0) {
-      this.gameState = "lost";
-      this.statusElement.textContent = `Time up! Game over in Level ${this.levelNumber}.`;
-      this.updateHud();
-      return;
+    const timerIsActive = this.levelNumber !== 1 || this.tutorialStep === "challenge";
+    if (timerIsActive) {
+      this.levelTimeRemaining = Math.max(0, this.levelTimeRemaining - deltaTime);
+      if (this.levelTimeRemaining === 0) {
+        this.gameState = "lost";
+        this.statusElement.textContent = `Time up! Game over in Level ${this.levelNumber}.`;
+        this.updateHud();
+        return;
+      }
     }
 
     const wasCoolingDown = this.attackCooldown > 0;
@@ -115,6 +122,14 @@ export class Game {
       this.player.x += moveX * PLAYER_SPEED * deltaTime;
       this.player.y += moveY * PLAYER_SPEED * deltaTime;
       this.player.facing = Math.atan2(moveY, moveX);
+
+      if (this.tutorialStep === "move") {
+        this.tutorialMovementDistance += PLAYER_SPEED * deltaTime;
+        if (this.tutorialMovementDistance >= TUTORIAL_MOVEMENT_DISTANCE) {
+          this.tutorialStep = "throw";
+          this.statusElement.textContent = "Throw: Press Space in your facing direction, or click to aim.";
+        }
+      }
     }
 
     this.player.x = Math.max(PLAYER_RADIUS, Math.min(WIDTH - PLAYER_RADIUS, this.player.x));
@@ -122,7 +137,9 @@ export class Game {
     this.updateEnemies(deltaTime);
 
     const throwRequest = this.input.consumeThrowRequest();
-    if (throwRequest && !this.boomerang && this.attackCooldown === 0) {
+    if (throwRequest && this.tutorialStep === "move") {
+      this.statusElement.textContent = "Move first: use WASD or arrow keys.";
+    } else if (throwRequest && !this.boomerang && this.attackCooldown === 0) {
       const angle = this.getThrowAngle(throwRequest);
       this.boomerang = {
         x: this.player.x,
@@ -135,7 +152,12 @@ export class Game {
       };
       this.player.facing = angle;
       this.attackCooldown = BOOMERANG_ATTACK_COOLDOWN;
-      this.statusElement.textContent = "Boomerang away!";
+      if (this.tutorialStep === "throw") {
+        this.tutorialStep = "return";
+        this.statusElement.textContent = "Return: Watch it come back and catch it to continue.";
+      } else {
+        this.statusElement.textContent = "Boomerang away!";
+      }
     } else if (throwRequest && !this.boomerang) {
       this.statusElement.textContent = `Recovering: ${this.attackCooldown.toFixed(1)}s`;
     }
@@ -192,12 +214,24 @@ export class Game {
   catchBoomerang(boomerang) {
     this.boomerang = null;
     this.attackCooldown = BOOMERANG_ATTACK_COOLDOWN;
+    if (this.tutorialStep === "return") {
+      this.tutorialStep = "challenge";
+      this.enemySpawnTimer = ENEMY_FIRST_SPAWN_DELAY;
+      this.enemySpawnCount = 0;
+      this.statusElement.textContent = "Challenge: Hit 3 enemies with the returning boomerang.";
+      return;
+    }
+
     this.statusElement.textContent = boomerang.defeatedCount > 0
       ? `Caught! Defeated ${boomerang.defeatedCount} enemy${boomerang.defeatedCount === 1 ? "" : "ies"}.`
       : "Boomerang caught! Recovering.";
   }
 
   updateEnemies(deltaTime) {
+    if (this.levelNumber === 1 && this.tutorialStep !== "challenge") {
+      return;
+    }
+
     this.enemySpawnTimer -= deltaTime;
     if (this.enemySpawnTimer <= 0) {
       if (this.enemies.length < ENEMY_MAX_COUNT) {
@@ -291,6 +325,7 @@ export class Game {
     this.levelNumber += 1;
     this.levelDefeats = 0;
     this.levelTimeRemaining = LEVEL_DURATION_SECONDS;
+    this.tutorialStep = null;
     this.enemySpawnTimer = ENEMY_FIRST_SPAWN_DELAY;
     this.enemySpawnCount = 0;
     this.enemies = [];
