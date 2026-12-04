@@ -16,9 +16,10 @@ export class Input {
     this.pointer = { x: 720, y: 270 };
     this.throwRequest = null;
     this.interactRequested = false;
+    this.restartRequested = false;
 
     window.addEventListener("keydown", (event) => {
-      if (MOVEMENT_KEYS.has(event.code) || event.code === "Space") {
+      if (MOVEMENT_KEYS.has(event.code) || event.code === "Space" || event.code === "KeyR") {
         event.preventDefault();
       }
 
@@ -28,6 +29,9 @@ export class Input {
       }
       if (event.code === "KeyE" && !event.repeat) {
         this.interactRequested = true;
+      }
+      if (event.code === "KeyR" && !event.repeat) {
+        this.restartRequested = true;
       }
     });
 
@@ -68,5 +72,18 @@ export class Input {
     const requested = this.interactRequested;
     this.interactRequested = false;
     return requested;
+  }
+
+  consumeRestartRequest() {
+    const requested = this.restartRequested;
+    this.restartRequested = false;
+    return requested;
+  }
+
+  reset() {
+    this.keys.clear();
+    this.throwRequest = null;
+    this.interactRequested = false;
+    this.restartRequested = false;
   }
 }

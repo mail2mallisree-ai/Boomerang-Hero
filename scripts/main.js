@@ -9,6 +9,7 @@ const hud = {
   resources: document.querySelector("#hud-resources"),
   objective: document.querySelector("#hud-objective"),
   status: document.querySelector("#game-status"),
+  restart: document.querySelector("#restart-button"),
 };
 
 if (

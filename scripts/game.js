@@ -45,7 +45,6 @@ export class Game {
     this.input = input;
     this.hud = hud;
     this.statusElement = hud.status;
-    this.player = { x: WIDTH / 2, y: HEIGHT / 2, facing: 0, moving: false };
     this.playerSprite = new Image();
     this.playerSprite.addEventListener("error", () => {
       this.statusElement.textContent = "Player sprite failed to load.";
@@ -56,6 +55,25 @@ export class Game {
       this.statusElement.textContent = "Enemy sprite failed to load.";
     }, { once: true });
     this.enemySprite.src = new URL("../assets/enemy-sprites.svg", import.meta.url).href;
+    this.animationFrame = 0;
+
+    if (!this.context) {
+      throw new Error("Boomerang Hero requires a browser with Canvas 2D support.");
+    }
+
+    this.resizeObserver = new ResizeObserver(() => this.resizeCanvas());
+    this.resizeObserver.observe(canvas);
+    this.resizeCanvas();
+    this.hud.restart.addEventListener("click", () => this.restart());
+    this.resetRunState("Move with WASD or arrow keys to explore.");
+  }
+
+  start() {
+    this.animationFrame = requestAnimationFrame((time) => this.tick(time));
+  }
+
+  resetRunState(status) {
+    this.player = { x: WIDTH / 2, y: HEIGHT / 2, facing: 0, moving: false };
     this.enemies = [];
     this.enemySpawnTimer = ENEMY_FIRST_SPAWN_DELAY;
     this.enemySpawnCount = 0;
@@ -71,6 +89,7 @@ export class Game {
     this.hazardCycleTime = 0;
     this.hazardHitCooldown = 0;
     this.exitUnlocked = false;
+    this.exit = null;
     this.score = 0;
     this.boomerangCharges = LEVEL_TWO_BOOMERANG_CAPACITY;
     this.boomerangChargesUsed = 0;
@@ -78,21 +97,22 @@ export class Game {
     this.boomerang = null;
     this.attackCooldown = 0;
     this.lastTime = 0;
-    this.animationFrame = 0;
-
-    if (!this.context) {
-      throw new Error("Boomerang Hero requires a browser with Canvas 2D support.");
-    }
-
-    this.resizeObserver = new ResizeObserver(() => this.resizeCanvas());
-    this.resizeObserver.observe(canvas);
-    this.resizeCanvas();
-    this.statusElement.textContent = "Move with WASD or arrow keys to explore.";
+    this.input.reset();
+    this.statusElement.textContent = status;
     this.updateHud();
   }
 
-  start() {
-    this.animationFrame = requestAnimationFrame((time) => this.tick(time));
+  restart() {
+    this.resetRunState("Game restarted. Move with WASD or arrow keys to explore.");
+    this.canvas.focus();
+  }
+
+  finishGame(state, status) {
+    this.gameState = state;
+    this.boomerang = null;
+    this.input.reset();
+    this.statusElement.textContent = status;
+    this.updateHud();
   }
 
   tick(time) {
@@ -105,6 +125,11 @@ export class Game {
   }
 
   update(deltaTime) {
+    if (this.input.consumeRestartRequest()) {
+      this.restart();
+      return;
+    }
+
     if (this.gameState !== "playing") {
       return;
     }
@@ -113,9 +138,7 @@ export class Game {
     if (timerIsActive) {
       this.levelTimeRemaining = Math.max(0, this.levelTimeRemaining - deltaTime);
       if (this.levelTimeRemaining === 0) {
-        this.gameState = "lost";
-        this.statusElement.textContent = `Time up! Game over in Level ${this.levelNumber}.`;
-        this.updateHud();
+        this.finishGame("lost", `Defeat! Time expired in Level ${this.levelNumber}.`);
         return;
       }
     }
@@ -349,8 +372,7 @@ export class Game {
     this.hazardHitCooldown = HAZARD_HIT_COOLDOWN;
 
     if (this.levelTimeRemaining === 0) {
-      this.gameState = "lost";
-      this.statusElement.textContent = "The hazards drained your time. Game over.";
+      this.finishGame("lost", "Defeat! The hazards drained your time.");
     } else {
       this.statusElement.textContent = `Hazard hit! -${HAZARD_TIME_PENALTY} seconds. Watch for warning flashes.`;
     }
@@ -376,9 +398,7 @@ export class Game {
       this.exitUnlocked &&
       Math.hypot(this.player.x - this.exit.x, this.player.y - this.exit.y) <= EXIT_INTERACTION_RADIUS
     ) {
-      this.gameState = "won";
-      this.boomerang = null;
-      this.statusElement.textContent = `Red Rock Pass cleared! Final score: ${this.score}.`;
+      this.finishGame("won", `Victory! Red Rock Pass cleared. Final score: ${this.score}.`);
     }
   }
 
@@ -523,6 +543,7 @@ export class Game {
     this.exit = { x: WIDTH / 2, y: 112 };
     this.statusElement.textContent =
       "Level 2: 6 boomerang charges. Each throw costs 1; switches restore 1.";
+    this.updateHud();
   }
 
   updateHud() {
@@ -533,7 +554,11 @@ export class Game {
     const levelText = `${this.levelNumber} / ${LEVEL_COUNT}`;
     const scoreText = this.score.toLocaleString();
     const timeText = `${minutes}:${seconds}`;
-    const objectiveText = this.getObjectiveText();
+    const objectiveText = this.gameState === "won"
+      ? "Victory"
+      : this.gameState === "lost"
+        ? "Defeat"
+        : this.getObjectiveText();
     const resourceText = this.levelNumber === 2
       ? `${this.boomerangCharges}/${LEVEL_TWO_BOOMERANG_CAPACITY} (${this.boomerangChargesUsed} spent)`
       : "Unlimited";
@@ -556,6 +581,8 @@ export class Game {
     this.hud.resources.classList.toggle("resource-empty", this.levelNumber === 2 && this.boomerangCharges === 0);
     this.hud.resources.classList.toggle("resource-low", this.levelNumber === 2 && this.boomerangCharges === 1);
     this.hud.time.classList.toggle("time-critical", this.levelTimeRemaining <= 30);
+    this.hud.restart.hidden = this.gameState === "playing";
+    this.hud.restart.textContent = this.gameState === "won" ? "Play again" : "Try again";
   }
 
   getObjectiveText() {

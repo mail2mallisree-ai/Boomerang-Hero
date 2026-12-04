@@ -15,6 +15,7 @@
           <p class="eyebrow">A tiny canvas adventure</p>
           <h1>Boomerang Hero</h1>
         </div>
+        <button id="restart-button" class="restart-button" type="button" hidden>Try again</button>
       </header>
 
       <section class="game-hud" aria-label="Game HUD">
@@ -49,6 +50,7 @@
           id="game-canvas"
           width="960"
           height="540"
+          tabindex="0"
           aria-label="Boomerang Hero game. Move with WASD or arrow keys, throw in the facing direction with Space, aim and throw with a mouse click. Level two starts with six boomerang charges; each throw uses one, and switches restore one."
         >
           Your browser does not support HTML5 Canvas.
@@ -62,6 +64,7 @@
         <span>Defeat enemies with the returning boomerang</span>
         <span>Level 2 starts with 6 charges; each throw costs 1</span>
         <span><kbd>E</kbd> activate nearby level 2 switches to restore 1 boomerang charge</span>
+        <span><kbd>R</kbd> restart the full run</span>
       </footer>
     </main>
   </body>
