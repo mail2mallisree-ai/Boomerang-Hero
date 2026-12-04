@@ -77,6 +77,7 @@ There is no separate build or test runner. For a browser smoke test:
 3. Defeat enemies and confirm the score increases by 500 each and Level 2 starts with a fresh timer.
 4. In Level 2, spend charges by throwing; verify throws stop at zero and switches restore charges up to the cap.
 5. Enter a warning/active hazard and confirm the warning, knockback, and 8-second penalty; activate its switch and confirm the hazard remains disabled.
-6. Confirm the exit stays locked until 3 enemies are defeated and both switches are active, then reach it to win.
-7. Restart with `R` and with the terminal retry button. Confirm the level, score, timer, resources, objectives, and tutorial all reset.
-8. Repeat at a narrow viewport and confirm the HUD and controls do not cause horizontal scrolling.
+6. Let the timer expire and confirm the defeat status and retry button appear.
+7. Confirm the exit stays locked until 3 enemies are defeated and both switches are active, then reach it to win.
+8. Restart with `R` and with the terminal retry button. Confirm the level, score, timer, resources, objectives, and tutorial all reset.
+9. Repeat at a narrow viewport and confirm the HUD and controls do not cause horizontal scrolling.
