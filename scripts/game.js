@@ -233,8 +233,9 @@ export class Game {
     }
 
     this.enemySpawnTimer -= deltaTime;
+    const enemyLimit = this.levelNumber === 1 ? 1 : ENEMY_MAX_COUNT;
     if (this.enemySpawnTimer <= 0) {
-      if (this.enemies.length < ENEMY_MAX_COUNT) {
+      if (this.enemies.length < enemyLimit) {
         this.spawnEnemy();
       }
       this.enemySpawnTimer = ENEMY_SPAWN_INTERVAL;
@@ -310,6 +311,9 @@ export class Game {
       } else {
         const remaining = ENEMIES_PER_LEVEL - this.levelDefeats;
         this.statusElement.textContent = `${defeatedThisStep === 1 ? "Enemy" : "Enemies"} defeated! +${defeatedThisStep * POINTS_PER_ENEMY} points. ${remaining} to advance.`;
+        if (this.levelNumber === 1) {
+          this.enemySpawnTimer = ENEMY_FIRST_SPAWN_DELAY;
+        }
       }
     }
   }
