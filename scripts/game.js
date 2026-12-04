@@ -26,6 +26,16 @@ const ENEMIES_PER_LEVEL = 3;
 const POINTS_PER_ENEMY = 500;
 const TUTORIAL_MOVEMENT_DISTANCE = 90;
 const LEVEL_NAMES = ["SUNNY OUTBACK", "RED ROCK PASS"];
+const LEVEL_TWO_SWITCHES_REQUIRED = 2;
+const LEVEL_TWO_ENEMY_SPAWN_INTERVAL = 2.8;
+const LEVEL_TWO_ENEMY_SPEED = 68;
+const SWITCH_INTERACTION_RADIUS = 62;
+const EXIT_INTERACTION_RADIUS = 48;
+const HAZARD_PERIOD = 7;
+const HAZARD_WARNING_DURATION = 1.5;
+const HAZARD_ACTIVE_DURATION = 2.5;
+const HAZARD_TIME_PENALTY = 8;
+const HAZARD_HIT_COOLDOWN = 1.5;
 
 export class Game {
   constructor(canvas, input, hud) {
@@ -54,6 +64,12 @@ export class Game {
     this.levelTimeRemaining = LEVEL_DURATION_SECONDS;
     this.tutorialStep = "move";
     this.tutorialMovementDistance = 0;
+    this.switches = [];
+    this.switchesActivated = 0;
+    this.hazards = [];
+    this.hazardCycleTime = 0;
+    this.hazardHitCooldown = 0;
+    this.exitUnlocked = false;
     this.score = 0;
     this.gameState = "playing";
     this.boomerang = null;
@@ -134,6 +150,24 @@ export class Game {
 
     this.player.x = Math.max(PLAYER_RADIUS, Math.min(WIDTH - PLAYER_RADIUS, this.player.x));
     this.player.y = Math.max(46 + PLAYER_RADIUS, Math.min(HEIGHT - PLAYER_RADIUS, this.player.y));
+    this.updateHazards(deltaTime);
+
+    if (this.input.consumeInteractRequest()) {
+      this.interactWithSwitch();
+    }
+
+    this.resolveHazardCollision();
+    if (this.gameState !== "playing") {
+      this.updateHud();
+      return;
+    }
+
+    this.checkLevelTwoExit();
+    if (this.gameState !== "playing") {
+      this.updateHud();
+      return;
+    }
+
     this.updateEnemies(deltaTime);
 
     const throwRequest = this.input.consumeThrowRequest();
@@ -238,7 +272,9 @@ export class Game {
       if (this.enemies.length < enemyLimit) {
         this.spawnEnemy();
       }
-      this.enemySpawnTimer = ENEMY_SPAWN_INTERVAL;
+      this.enemySpawnTimer = this.levelNumber === 2
+        ? LEVEL_TWO_ENEMY_SPAWN_INTERVAL
+        : ENEMY_SPAWN_INTERVAL;
     }
 
     for (const enemy of this.enemies) {
@@ -250,8 +286,9 @@ export class Game {
       if (distance > ENEMY_MIN_DISTANCE / 3) {
         const moveX = offsetX / distance;
         const moveY = offsetY / distance;
-        enemy.x += moveX * ENEMY_SPEED * deltaTime;
-        enemy.y += moveY * ENEMY_SPEED * deltaTime;
+        const speed = this.levelNumber === 2 ? LEVEL_TWO_ENEMY_SPEED : ENEMY_SPEED;
+        enemy.x += moveX * speed * deltaTime;
+        enemy.y += moveY * speed * deltaTime;
         enemy.facingLeft = moveX < 0;
       }
 
