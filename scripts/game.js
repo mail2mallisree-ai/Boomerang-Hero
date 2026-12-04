@@ -5,7 +5,11 @@ const PLAYER_RADIUS = 42;
 const PLAYER_SPRITE_WIDTH = 48;
 const PLAYER_SPRITE_HEIGHT = 64;
 const PLAYER_ANIMATION_RATE = 12;
-const BOOMERANG_SPEED = 520;
+const BOOMERANG_OUTBOUND_SPEED = 520;
+const BOOMERANG_RETURN_SPEED = 620;
+const BOOMERANG_OUTBOUND_DURATION = 0.65;
+const BOOMERANG_ATTACK_COOLDOWN = 0.45;
+const BOOMERANG_CATCH_RADIUS = 22;
 
 export class Game {
   constructor(canvas, input, statusElement) {
@@ -20,6 +24,7 @@ export class Game {
     }, { once: true });
     this.playerSprite.src = new URL("../assets/player-sprites.svg", import.meta.url).href;
     this.boomerang = null;
+    this.attackCooldown = 0;
     this.lastTime = 0;
     this.animationFrame = 0;
 
@@ -46,6 +51,7 @@ export class Game {
   }
 
   update(deltaTime) {
+    this.attackCooldown = Math.max(0, this.attackCooldown - deltaTime);
     const horizontal =
       Number(this.input.keys.has("ArrowRight") || this.input.keys.has("KeyD")) -
       Number(this.input.keys.has("ArrowLeft") || this.input.keys.has("KeyA"));
@@ -66,18 +72,21 @@ export class Game {
     this.player.x = Math.max(PLAYER_RADIUS, Math.min(WIDTH - PLAYER_RADIUS, this.player.x));
     this.player.y = Math.max(46 + PLAYER_RADIUS, Math.min(HEIGHT - PLAYER_RADIUS, this.player.y));
 
-    if (this.input.consumeThrowRequest() && !this.boomerang) {
-      const aimX = this.input.pointer.x - this.player.x;
-      const aimY = this.input.pointer.y - this.player.y;
+    const throwRequest = this.input.consumeThrowRequest();
+    if (throwRequest && !this.boomerang && this.attackCooldown === 0) {
+      const angle = this.getThrowAngle(throwRequest);
       this.boomerang = {
         x: this.player.x,
         y: this.player.y,
-        angle: Math.atan2(aimY, aimX),
+        angle,
         phase: "outbound",
         age: 0,
       };
-      this.player.facing = this.boomerang.angle;
+      this.player.facing = angle;
+      this.attackCooldown = BOOMERANG_ATTACK_COOLDOWN;
       this.statusElement.textContent = "Boomerang away!";
+    } else if (throwRequest && !this.boomerang) {
+      this.statusElement.textContent = `Recovering: ${this.attackCooldown.toFixed(1)}s`;
     }
 
     if (!this.boomerang) {
@@ -88,28 +97,39 @@ export class Game {
     boomerang.age += deltaTime;
 
     if (boomerang.phase === "outbound") {
-      boomerang.x += Math.cos(boomerang.angle) * BOOMERANG_SPEED * deltaTime;
-      boomerang.y += Math.sin(boomerang.angle) * BOOMERANG_SPEED * deltaTime;
+      boomerang.x += Math.cos(boomerang.angle) * BOOMERANG_OUTBOUND_SPEED * deltaTime;
+      boomerang.y += Math.sin(boomerang.angle) * BOOMERANG_OUTBOUND_SPEED * deltaTime;
 
-      if (boomerang.age >= 0.65 || this.isOutside(boomerang)) {
+      if (boomerang.age >= BOOMERANG_OUTBOUND_DURATION || this.isOutside(boomerang)) {
         boomerang.phase = "returning";
+        this.statusElement.textContent = "Boomerang returning!";
       }
     } else {
       const offsetX = this.player.x - boomerang.x;
       const offsetY = this.player.y - boomerang.y;
       const distance = Math.hypot(offsetX, offsetY);
 
-      if (distance < 22) {
+      if (distance <= BOOMERANG_CATCH_RADIUS) {
         this.boomerang = null;
-        this.statusElement.textContent = "Caught! Aim and throw again.";
+        this.attackCooldown = BOOMERANG_ATTACK_COOLDOWN;
+        this.statusElement.textContent = "Boomerang caught! Recovering.";
         return;
       }
 
       const returnAngle = Math.atan2(offsetY, offsetX);
+      const travelDistance = Math.min(BOOMERANG_RETURN_SPEED * deltaTime, distance);
       boomerang.angle = returnAngle;
-      boomerang.x += Math.cos(returnAngle) * BOOMERANG_SPEED * deltaTime;
-      boomerang.y += Math.sin(returnAngle) * BOOMERANG_SPEED * deltaTime;
+      boomerang.x += Math.cos(returnAngle) * travelDistance;
+      boomerang.y += Math.sin(returnAngle) * travelDistance;
     }
+  }
+
+  getThrowAngle(throwRequest) {
+    if (throwRequest.type === "direction") {
+      return this.player.facing;
+    }
+
+    return Math.atan2(throwRequest.y - this.player.y, throwRequest.x - this.player.x);
   }
 
   draw(time) {
@@ -117,6 +137,7 @@ export class Game {
     context.clearRect(0, 0, WIDTH, HEIGHT);
     this.drawBackdrop(context, time);
     this.drawScenery(context);
+    this.drawAttackIndicator(context);
     this.drawPlayer(context, time);
 
     if (this.boomerang) {
@@ -182,6 +203,28 @@ export class Game {
       context.lineTo(x + 4, y - 4);
       context.stroke();
     }
+  }
+
+  drawAttackIndicator(context) {
+    const x = WIDTH - 194;
+    const y = 56;
+    const width = 170;
+    const cooldownProgress = 1 - this.attackCooldown / BOOMERANG_ATTACK_COOLDOWN;
+    const label = this.attackCooldown > 0
+      ? `RECOVERING ${this.attackCooldown.toFixed(1)}s`
+      : this.boomerang
+        ? this.boomerang.phase === "outbound" ? "BOOMERANG AWAY" : "BOOMERANG RETURNING"
+        : "BOOMERANG READY";
+
+    context.fillStyle = "rgb(16 25 35 / 68%)";
+    context.fillRect(x, y, width, 34);
+    context.fillStyle = "#f3f5e9";
+    context.font = "600 11px Segoe UI, sans-serif";
+    context.fillText(label, x + 9, y + 14);
+    context.fillStyle = "rgb(243 245 233 / 24%)";
+    context.fillRect(x + 9, y + 21, width - 18, 5);
+    context.fillStyle = this.attackCooldown > 0 ? "#e7c56e" : "#a7c7ae";
+    context.fillRect(x + 9, y + 21, (width - 18) * cooldownProgress, 5);
   }
 
   drawTree(context, x, y, scale) {

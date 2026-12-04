@@ -14,7 +14,7 @@ export class Input {
     this.canvas = canvas;
     this.keys = new Set();
     this.pointer = { x: 720, y: 270 };
-    this.throwRequested = false;
+    this.throwRequest = null;
 
     window.addEventListener("keydown", (event) => {
       if (MOVEMENT_KEYS.has(event.code) || event.code === "Space") {
@@ -23,7 +23,7 @@ export class Input {
 
       this.keys.add(event.code);
       if (event.code === "Space" && !event.repeat) {
-        this.throwRequested = true;
+        this.throwRequest = { type: "direction" };
       }
     });
 
@@ -39,7 +39,11 @@ export class Input {
 
     canvas.addEventListener("pointerdown", (event) => {
       this.updatePointer(event);
-      this.throwRequested = true;
+      this.throwRequest = {
+        type: "pointer",
+        x: this.pointer.x,
+        y: this.pointer.y,
+      };
       canvas.focus();
     });
   }
@@ -51,8 +55,8 @@ export class Input {
   }
 
   consumeThrowRequest() {
-    const requested = this.throwRequested;
-    this.throwRequested = false;
-    return requested;
+    const request = this.throwRequest;
+    this.throwRequest = null;
+    return request;
   }
 }
