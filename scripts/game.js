@@ -10,6 +10,16 @@ const BOOMERANG_RETURN_SPEED = 620;
 const BOOMERANG_OUTBOUND_DURATION = 0.65;
 const BOOMERANG_ATTACK_COOLDOWN = 0.45;
 const BOOMERANG_CATCH_RADIUS = 22;
+const BOOMERANG_HIT_RADIUS = 7;
+const ENEMY_SPRITE_WIDTH = 48;
+const ENEMY_SPRITE_HEIGHT = 48;
+const ENEMY_SPEED = 52;
+const ENEMY_PLAYER_DISTANCE = 260;
+const ENEMY_MIN_DISTANCE = 180;
+const ENEMY_MAX_COUNT = 4;
+const ENEMY_FIRST_SPAWN_DELAY = 0.8;
+const ENEMY_SPAWN_INTERVAL = 4;
+const ENEMY_ANIMATION_RATE = 9;
 
 export class Game {
   constructor(canvas, input, statusElement) {
@@ -23,6 +33,15 @@ export class Game {
       this.statusElement.textContent = "Player sprite failed to load.";
     }, { once: true });
     this.playerSprite.src = new URL("../assets/player-sprites.svg", import.meta.url).href;
+    this.enemySprite = new Image();
+    this.enemySprite.addEventListener("error", () => {
+      this.statusElement.textContent = "Enemy sprite failed to load.";
+    }, { once: true });
+    this.enemySprite.src = new URL("../assets/enemy-sprites.svg", import.meta.url).href;
+    this.enemies = [];
+    this.enemySpawnTimer = ENEMY_FIRST_SPAWN_DELAY;
+    this.enemySpawnCount = 0;
+    this.defeatedEnemies = 0;
     this.boomerang = null;
     this.attackCooldown = 0;
     this.lastTime = 0;
@@ -76,6 +95,7 @@ export class Game {
 
     this.player.x = Math.max(PLAYER_RADIUS, Math.min(WIDTH - PLAYER_RADIUS, this.player.x));
     this.player.y = Math.max(46 + PLAYER_RADIUS, Math.min(HEIGHT - PLAYER_RADIUS, this.player.y));
+    this.updateEnemies(deltaTime);
 
     const throwRequest = this.input.consumeThrowRequest();
     if (throwRequest && !this.boomerang && this.attackCooldown === 0) {
@@ -86,6 +106,7 @@ export class Game {
         angle,
         phase: "outbound",
         age: 0,
+        defeatedCount: 0,
       };
       this.player.facing = angle;
       this.attackCooldown = BOOMERANG_ATTACK_COOLDOWN;
@@ -117,16 +138,140 @@ export class Game {
       if (distance <= BOOMERANG_CATCH_RADIUS) {
         this.boomerang = null;
         this.attackCooldown = BOOMERANG_ATTACK_COOLDOWN;
-        this.statusElement.textContent = "Boomerang caught! Recovering.";
+        this.statusElement.textContent = boomerang.defeatedCount > 0
+          ? `Caught! Defeated ${boomerang.defeatedCount} enemy${boomerang.defeatedCount === 1 ? "" : "ies"}.`
+          : "Boomerang caught! Recovering.";
         return;
       }
 
       const returnAngle = Math.atan2(offsetY, offsetX);
       const travelDistance = Math.min(BOOMERANG_RETURN_SPEED * deltaTime, distance);
+      const previousX = boomerang.x;
+      const previousY = boomerang.y;
       boomerang.angle = returnAngle;
       boomerang.x += Math.cos(returnAngle) * travelDistance;
       boomerang.y += Math.sin(returnAngle) * travelDistance;
+      this.defeatEnemiesOnReturn(boomerang, previousX, previousY, boomerang.x, boomerang.y);
+
+      if (Math.hypot(this.player.x - boomerang.x, this.player.y - boomerang.y) <= BOOMERANG_CATCH_RADIUS) {
+        this.boomerang = null;
+        this.attackCooldown = BOOMERANG_ATTACK_COOLDOWN;
+        this.statusElement.textContent = boomerang.defeatedCount > 0
+          ? `Caught! Defeated ${boomerang.defeatedCount} enemy${boomerang.defeatedCount === 1 ? "" : "ies"}.`
+          : "Boomerang caught! Recovering.";
+      }
     }
+  }
+
+  updateEnemies(deltaTime) {
+    this.enemySpawnTimer -= deltaTime;
+    if (this.enemySpawnTimer <= 0) {
+      if (this.enemies.length < ENEMY_MAX_COUNT) {
+        this.spawnEnemy();
+      }
+      this.enemySpawnTimer = ENEMY_SPAWN_INTERVAL;
+    }
+
+    for (const enemy of this.enemies) {
+      const offsetX = this.player.x - enemy.x;
+      const offsetY = this.player.y - enemy.y;
+      const distance = Math.hypot(offsetX, offsetY);
+      enemy.animationTime += deltaTime;
+
+      if (distance > ENEMY_MIN_DISTANCE / 3) {
+        const moveX = offsetX / distance;
+        const moveY = offsetY / distance;
+        enemy.x += moveX * ENEMY_SPEED * deltaTime;
+        enemy.y += moveY * ENEMY_SPEED * deltaTime;
+        enemy.facingLeft = moveX < 0;
+      }
+
+      enemy.x = Math.max(ENEMY_SPRITE_WIDTH / 2, Math.min(WIDTH - ENEMY_SPRITE_WIDTH / 2, enemy.x));
+      enemy.y = Math.max(46 + ENEMY_SPRITE_HEIGHT / 2, Math.min(HEIGHT - ENEMY_SPRITE_HEIGHT / 2, enemy.y));
+    }
+  }
+
+  spawnEnemy() {
+    const side = this.enemySpawnCount % 2 === 0 ? 1 : -1;
+    let x = this.player.x + side * ENEMY_PLAYER_DISTANCE;
+    x = Math.max(ENEMY_SPRITE_WIDTH / 2, Math.min(WIDTH - ENEMY_SPRITE_WIDTH / 2, x));
+
+    if (Math.abs(x - this.player.x) < ENEMY_MIN_DISTANCE) {
+      x = this.player.x - side * ENEMY_PLAYER_DISTANCE;
+      x = Math.max(ENEMY_SPRITE_WIDTH / 2, Math.min(WIDTH - ENEMY_SPRITE_WIDTH / 2, x));
+    }
+
+    const verticalOffsets = [0, -90, 90, -140];
+    const y = Math.max(
+      46 + ENEMY_SPRITE_HEIGHT / 2,
+      Math.min(HEIGHT - ENEMY_SPRITE_HEIGHT / 2, this.player.y + verticalOffsets[this.enemySpawnCount % verticalOffsets.length]),
+    );
+
+    this.enemies.push({
+      x,
+      y,
+      animationTime: 0,
+      facingLeft: x > this.player.x,
+    });
+    this.enemySpawnCount += 1;
+  }
+
+  defeatEnemiesOnReturn(boomerang, startX, startY, endX, endY) {
+    let defeatedThisStep = 0;
+    this.enemies = this.enemies.filter((enemy) => {
+      if (!this.segmentHitsEnemySprite(startX, startY, endX, endY, enemy)) {
+        return true;
+      }
+
+      defeatedThisStep += 1;
+      return false;
+    });
+
+    if (defeatedThisStep > 0) {
+      boomerang.defeatedCount += defeatedThisStep;
+      this.defeatedEnemies += defeatedThisStep;
+      this.statusElement.textContent = `Enemy${defeatedThisStep === 1 ? "" : "ies"} defeated! ${this.defeatedEnemies} total.`;
+    }
+  }
+
+  segmentHitsEnemySprite(startX, startY, endX, endY, enemy) {
+    const halfWidth = ENEMY_SPRITE_WIDTH / 2 + BOOMERANG_HIT_RADIUS;
+    const halfHeight = ENEMY_SPRITE_HEIGHT / 2 + BOOMERANG_HIT_RADIUS;
+    const left = enemy.x - halfWidth;
+    const right = enemy.x + halfWidth;
+    const top = enemy.y - halfHeight;
+    const bottom = enemy.y + halfHeight;
+    const deltaX = endX - startX;
+    const deltaY = endY - startY;
+    let entry = 0;
+    let exit = 1;
+
+    for (const [direction, distance] of [
+      [-deltaX, startX - left],
+      [deltaX, right - startX],
+      [-deltaY, startY - top],
+      [deltaY, bottom - startY],
+    ]) {
+      if (direction === 0) {
+        if (distance < 0) {
+          return false;
+        }
+        continue;
+      }
+
+      const intersection = distance / direction;
+      if (direction < 0) {
+        entry = Math.max(entry, intersection);
+      } else {
+        exit = Math.min(exit, intersection);
+      }
+
+      if (entry > exit) {
+        return false;
+      }
+    }
+
+    return true;
   }
 
   getThrowAngle(throwRequest) {
@@ -143,6 +288,8 @@ export class Game {
     this.drawBackdrop(context, time);
     this.drawScenery(context);
     this.drawAttackIndicator(context);
+    this.drawEnemyIndicator(context);
+    this.drawEnemies(context);
     this.drawPlayer(context, time);
 
     if (this.boomerang) {
@@ -230,6 +377,46 @@ export class Game {
     context.fillRect(x + 9, y + 21, width - 18, 5);
     context.fillStyle = this.attackCooldown > 0 ? "#e7c56e" : "#a7c7ae";
     context.fillRect(x + 9, y + 21, (width - 18) * cooldownProgress, 5);
+  }
+
+  drawEnemyIndicator(context) {
+    context.fillStyle = "rgb(16 25 35 / 68%)";
+    context.fillRect(24, 56, 184, 34);
+    context.fillStyle = "#f3f5e9";
+    context.font = "600 11px Segoe UI, sans-serif";
+    context.fillText(`ENEMIES ${this.enemies.length}   DEFEATED ${this.defeatedEnemies}`, 33, 77);
+  }
+
+  drawEnemies(context) {
+    if (!this.enemySprite.complete || this.enemySprite.naturalWidth === 0) {
+      return;
+    }
+
+    for (const enemy of this.enemies) {
+      const frame = Math.floor(enemy.animationTime * ENEMY_ANIMATION_RATE) % 4;
+      context.save();
+      context.translate(enemy.x, enemy.y);
+      if (enemy.facingLeft) {
+        context.scale(-1, 1);
+      }
+
+      context.fillStyle = "rgb(21 34 39 / 25%)";
+      context.beginPath();
+      context.ellipse(0, ENEMY_SPRITE_HEIGHT / 2 - 4, 17, 6, 0, 0, Math.PI * 2);
+      context.fill();
+      context.drawImage(
+        this.enemySprite,
+        frame * ENEMY_SPRITE_WIDTH,
+        0,
+        ENEMY_SPRITE_WIDTH,
+        ENEMY_SPRITE_HEIGHT,
+        -ENEMY_SPRITE_WIDTH / 2,
+        -ENEMY_SPRITE_HEIGHT / 2,
+        ENEMY_SPRITE_WIDTH,
+        ENEMY_SPRITE_HEIGHT,
+      );
+      context.restore();
+    }
   }
 
   drawTree(context, x, y, scale) {
