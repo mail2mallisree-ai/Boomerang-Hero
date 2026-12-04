@@ -245,6 +245,115 @@ export class Game {
     this.updateHud();
   }
 
+  updateHazards(deltaTime) {
+    this.hazardHitCooldown = Math.max(0, this.hazardHitCooldown - deltaTime);
+    if (this.levelNumber !== 2) {
+      return;
+    }
+
+    this.hazardCycleTime += deltaTime;
+    for (const hazard of this.hazards) {
+      if (hazard.disabled) {
+        hazard.state = "disabled";
+        continue;
+      }
+
+      const phase = (this.hazardCycleTime + hazard.phaseOffset) % HAZARD_PERIOD;
+      hazard.state = phase < HAZARD_WARNING_DURATION
+        ? "warning"
+        : phase < HAZARD_WARNING_DURATION + HAZARD_ACTIVE_DURATION
+          ? "active"
+          : "cooldown";
+    }
+  }
+
+  interactWithSwitch() {
+    if (this.levelNumber !== 2) {
+      return;
+    }
+
+    const nearbySwitch = this.switches.find((environmentSwitch) =>
+      Math.hypot(this.player.x - environmentSwitch.x, this.player.y - environmentSwitch.y) <= SWITCH_INTERACTION_RADIUS,
+    );
+
+    if (!nearbySwitch) {
+      this.statusElement.textContent = "Move close to a switch and press E to activate it.";
+      return;
+    }
+
+    if (nearbySwitch.activated) {
+      this.statusElement.textContent = "That switch is already active.";
+      return;
+    }
+
+    nearbySwitch.activated = true;
+    this.switchesActivated += 1;
+    this.hazards[nearbySwitch.hazardIndex].disabled = true;
+    this.statusElement.textContent = `Switch ${this.switchesActivated}/${LEVEL_TWO_SWITCHES_REQUIRED} activated. Its hazard is disabled.`;
+    this.updateLevelTwoProgress();
+  }
+
+  resolveHazardCollision() {
+    if (this.levelNumber !== 2 || this.hazardHitCooldown > 0) {
+      return;
+    }
+
+    const hazard = this.hazards.find((activeHazard) =>
+      activeHazard.state === "active" &&
+      Math.hypot(this.player.x - activeHazard.x, this.player.y - activeHazard.y) <
+        activeHazard.radius + PLAYER_RADIUS * 0.6,
+    );
+
+    if (!hazard) {
+      return;
+    }
+
+    const offsetX = this.player.x - hazard.x;
+    const offsetY = this.player.y - hazard.y;
+    const distance = Math.hypot(offsetX, offsetY);
+    const angle = distance > 0 ? Math.atan2(offsetY, offsetX) : this.player.facing;
+    const knockbackDistance = hazard.radius + PLAYER_RADIUS * 0.6;
+    this.player.x = hazard.x + Math.cos(angle) * knockbackDistance;
+    this.player.y = hazard.y + Math.sin(angle) * knockbackDistance;
+    this.player.x = Math.max(PLAYER_RADIUS, Math.min(WIDTH - PLAYER_RADIUS, this.player.x));
+    this.player.y = Math.max(46 + PLAYER_RADIUS, Math.min(HEIGHT - PLAYER_RADIUS, this.player.y));
+    this.levelTimeRemaining = Math.max(0, this.levelTimeRemaining - HAZARD_TIME_PENALTY);
+    this.hazardHitCooldown = HAZARD_HIT_COOLDOWN;
+
+    if (this.levelTimeRemaining === 0) {
+      this.gameState = "lost";
+      this.statusElement.textContent = "The hazards drained your time. Game over.";
+    } else {
+      this.statusElement.textContent = `Hazard hit! -${HAZARD_TIME_PENALTY} seconds. Watch for warning flashes.`;
+    }
+  }
+
+  updateLevelTwoProgress() {
+    const defeated = Math.min(this.levelDefeats, ENEMIES_PER_LEVEL);
+    if (defeated >= ENEMIES_PER_LEVEL && this.switchesActivated >= LEVEL_TWO_SWITCHES_REQUIRED) {
+      if (!this.exitUnlocked) {
+        this.exitUnlocked = true;
+        this.statusElement.textContent = "Exit open! Reach the gate to finish level 2.";
+      }
+      return;
+    }
+
+    this.statusElement.textContent =
+      `Level 2: Enemies ${defeated}/${ENEMIES_PER_LEVEL}, switches ${this.switchesActivated}/${LEVEL_TWO_SWITCHES_REQUIRED}.`;
+  }
+
+  checkLevelTwoExit() {
+    if (
+      this.levelNumber === 2 &&
+      this.exitUnlocked &&
+      Math.hypot(this.player.x - this.exit.x, this.player.y - this.exit.y) <= EXIT_INTERACTION_RADIUS
+    ) {
+      this.gameState = "won";
+      this.boomerang = null;
+      this.statusElement.textContent = `Red Rock Pass cleared! Final score: ${this.score}.`;
+    }
+  }
+
   catchBoomerang(boomerang) {
     this.boomerang = null;
     this.attackCooldown = BOOMERANG_ATTACK_COOLDOWN;
@@ -343,26 +452,19 @@ export class Game {
       this.levelDefeats += defeatedThisStep;
       this.score += defeatedThisStep * POINTS_PER_ENEMY;
 
-      if (this.levelDefeats >= ENEMIES_PER_LEVEL) {
+      if (this.levelNumber === 1 && this.levelDefeats >= ENEMIES_PER_LEVEL) {
         this.completeLevel();
-      } else {
+      } else if (this.levelNumber === 1) {
         const remaining = ENEMIES_PER_LEVEL - this.levelDefeats;
         this.statusElement.textContent = `${defeatedThisStep === 1 ? "Enemy" : "Enemies"} defeated! +${defeatedThisStep * POINTS_PER_ENEMY} points. ${remaining} to advance.`;
-        if (this.levelNumber === 1) {
-          this.enemySpawnTimer = ENEMY_FIRST_SPAWN_DELAY;
-        }
+        this.enemySpawnTimer = ENEMY_FIRST_SPAWN_DELAY;
+      } else {
+        this.updateLevelTwoProgress();
       }
     }
   }
 
   completeLevel() {
-    if (this.levelNumber === LEVEL_COUNT) {
-      this.gameState = "won";
-      this.boomerang = null;
-      this.statusElement.textContent = "Victory! Both levels cleared.";
-      return;
-    }
-
     this.levelNumber += 1;
     this.levelDefeats = 0;
     this.levelTimeRemaining = LEVEL_DURATION_SECONDS;
@@ -370,7 +472,21 @@ export class Game {
     this.enemySpawnTimer = ENEMY_FIRST_SPAWN_DELAY;
     this.enemySpawnCount = 0;
     this.enemies = [];
-    this.statusElement.textContent = `Level ${this.levelNumber}! Defeat ${ENEMIES_PER_LEVEL} enemies to advance.`;
+    this.switchesActivated = 0;
+    this.hazardCycleTime = 0;
+    this.hazardHitCooldown = 0;
+    this.exitUnlocked = false;
+    this.switches = [
+      { x: 180, y: 365, activated: false, hazardIndex: 0 },
+      { x: 780, y: 175, activated: false, hazardIndex: 1 },
+    ];
+    this.hazards = [
+      { x: 365, y: 260, radius: 54, phaseOffset: 0, state: "warning", disabled: false },
+      { x: 620, y: 295, radius: 54, phaseOffset: 3.5, state: "active", disabled: false },
+    ];
+    this.exit = { x: WIDTH / 2, y: 112 };
+    this.statusElement.textContent =
+      "Level 2: Defeat 3 enemies, activate 2 switches, then reach the exit.";
   }
 
   updateHud() {
@@ -381,6 +497,7 @@ export class Game {
     const levelText = `${this.levelNumber} / ${LEVEL_COUNT}`;
     const scoreText = this.score.toLocaleString();
     const timeText = `${minutes}:${seconds}`;
+    const objectiveText = this.getObjectiveText();
 
     if (this.hud.level.textContent !== levelText) {
       this.hud.level.textContent = levelText;
@@ -391,7 +508,25 @@ export class Game {
     if (this.hud.time.textContent !== timeText) {
       this.hud.time.textContent = timeText;
     }
+    if (this.hud.objective.textContent !== objectiveText) {
+      this.hud.objective.textContent = objectiveText;
+    }
     this.hud.time.classList.toggle("time-critical", this.levelTimeRemaining <= 30);
+  }
+
+  getObjectiveText() {
+    if (this.levelNumber === 1) {
+      if (this.tutorialStep === "move") return "Move to explore";
+      if (this.tutorialStep === "throw") return "Throw the boomerang";
+      if (this.tutorialStep === "return") return "Catch the returning boomerang";
+      return `Defeat ${Math.min(this.levelDefeats, ENEMIES_PER_LEVEL)}/${ENEMIES_PER_LEVEL} enemies`;
+    }
+
+    if (this.exitUnlocked) {
+      return "Reach the open exit";
+    }
+
+    return `Enemies ${Math.min(this.levelDefeats, ENEMIES_PER_LEVEL)}/${ENEMIES_PER_LEVEL} | Switches ${this.switchesActivated}/${LEVEL_TWO_SWITCHES_REQUIRED}`;
   }
 
   segmentHitsEnemySprite(startX, startY, endX, endY, enemy) {
