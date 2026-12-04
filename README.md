@@ -50,7 +50,7 @@ The level timer and enemy spawning stay paused until the tutorial is complete. D
 
 Defeat 3 enemies, activate both switches, then touch the exit gate near the top-center of the canvas. Level 2 has faster enemy pursuit and can have up to 4 enemies on screen.
 
-Two hazard zones cycle through warning, active, and cooldown phases. Contact knocks the player away and costs 8 seconds. Each switch permanently disables its linked hazard and restores a boomerang charge, so switch visits are important for both safety and ammunition.
+Two hazard zones cycle through warning, active, and cooldown phases. Contact knocks the player away and costs 8 seconds. Each switch permanently disables its linked hazard and can restore 1 boomerang charge, up to the 6-charge cap, so switch visits are important for both safety and ammunition.
 
 The run ends in victory when the unlocked exit is reached. The run ends in defeat when the level timer reaches zero, including when hazard penalties drain it. Press `R` or use the terminal retry button to reset the entire run, including score, level, timers, enemies, switches, hazards, charges, and tutorial progress.
 
