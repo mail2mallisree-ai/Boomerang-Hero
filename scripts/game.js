@@ -51,7 +51,12 @@ export class Game {
   }
 
   update(deltaTime) {
+    const wasCoolingDown = this.attackCooldown > 0;
     this.attackCooldown = Math.max(0, this.attackCooldown - deltaTime);
+    if (wasCoolingDown && this.attackCooldown === 0 && !this.boomerang) {
+      this.statusElement.textContent = "Boomerang ready!";
+    }
+
     const horizontal =
       Number(this.input.keys.has("ArrowRight") || this.input.keys.has("KeyD")) -
       Number(this.input.keys.has("ArrowLeft") || this.input.keys.has("KeyA"));
@@ -245,15 +250,24 @@ export class Game {
   drawPlayer(context, time) {
     const player = this.player;
     const frame = player.moving ? 1 + Math.floor(time * PLAYER_ANIMATION_RATE) % 3 : 0;
+    const facingX = Math.cos(player.facing);
+    const facingY = Math.sin(player.facing);
 
     context.save();
     context.translate(player.x, player.y);
-    context.rotate(player.facing);
 
     context.fillStyle = "rgb(21 34 39 / 25%)";
     context.beginPath();
     context.ellipse(0, PLAYER_SPRITE_HEIGHT / 2 - 3, 21, 8, 0, 0, Math.PI * 2);
     context.fill();
+
+    if (Math.abs(facingX) >= Math.abs(facingY)) {
+      if (facingX < 0) {
+        context.scale(-1, 1);
+      }
+    } else {
+      context.rotate(facingY > 0 ? Math.PI / 2 : -Math.PI / 2);
+    }
 
     if (this.playerSprite.complete && this.playerSprite.naturalWidth > 0) {
       context.drawImage(
